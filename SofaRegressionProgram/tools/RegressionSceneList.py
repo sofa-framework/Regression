@@ -19,7 +19,7 @@ class RegressionSceneList:
         TOPOLOGY = (RegressionUtils.TOPOLOGY_PREFIX, RegressionSceneData.TopologyRegressionSceneData)
 
 
-    def __init__(self, file_path, filter, disable_progress_bar = False, verbose = 1, nbr_jobs = 1):
+    def __init__(self, file_path, filter, disable_progress_bar = False, verbose = 1, nbr_jobs = 1, write_mode = False):
         """
         /// Path to the file.regression-tests containing the list of scene to tests with all arguments
         std::string filePath;
@@ -48,6 +48,7 @@ class RegressionSceneList:
         self.nbr_jobs = nbr_jobs # number of scenes simulated at the same time
         self.curr_os = helper.get_os()
         self.failed_scenes = [] # CI-UPDATE-REF: scene paths that failed or crashed
+        self.write_mode = write_mode # CI-UPDATE-REF: references are generated, a missing reference directory is created
 
 
     ################
@@ -213,10 +214,25 @@ class RegressionSceneList:
 # <<< CI-UPDATE-REF END
 
                 if not os.path.isdir(self.ref_dir_path):
-                    self.parsing_error(line_number, f"reference directory does not exist: {self.ref_dir_path}. "
-                                                    f"No scene of this file will be processed.",
-                                                    err_log_stream = err_log_stream)
-                    return
+# >>> CI-UPDATE-REF BEGIN
+                    # When generating references, a missing directory only means that no
+                    # reference has been written yet for this file: create it.
+                    if self.write_mode:
+                        try:
+                            os.makedirs(self.ref_dir_path, exist_ok=True)
+                        except OSError as e:
+                            self.parsing_error(line_number, f"reference directory does not exist and cannot be created: "
+                                                            f"{self.ref_dir_path} ({e}). "
+                                                            f"No scene of this file will be processed.",
+                                                            err_log_stream = err_log_stream)
+                            return
+                        helper.writeLog(f'Reference directory created: {self.ref_dir_path}', self.verbose)
+                    else:
+# <<< CI-UPDATE-REF END
+                        self.parsing_error(line_number, f"reference directory does not exist: {self.ref_dir_path}. "
+                                                        f"No scene of this file will be processed.",
+                                                        err_log_stream = err_log_stream)
+                        return
 
                 helper.writeLog(f'Reference directory mentioned by file \'{self.file_path}\': {self.ref_dir_path}', self.verbose)
                 count = count + 1

@@ -27,7 +27,7 @@ regression_file_extension = RegressionUtils.REGRESSION_FILE_EXTENSION
 # <<< CI-UPDATE-REF END
 
 class RegressionProgram:
-    def __init__(self, input_folders, filter = None, reg_type = 'ALL',  disable_progress_bar = False, verbose = 1, nbr_jobs = 1, logs_output = None):
+    def __init__(self, input_folders, filter = None, reg_type = 'ALL',  disable_progress_bar = False, verbose = 1, nbr_jobs = 1, logs_output = None, write_mode = False):
         """Initialize the RegressionProgram
 
         Args:
@@ -36,6 +36,8 @@ class RegressionProgram:
             disable_progress_bar (bool, optional): If True, disable progress bars. Defaults to False.
             verbose (int, optional): If 0 returns only errors and success, 1 display warnings, 2 display everything. Defaults to 1.
             nbr_jobs (int, optional): Number of scenes to write/compare at the same time. 0 means one per logical core. Defaults to 1.
+            logs_output (str, optional): Folder where the parsing and run logs are written. Defaults to None.
+            write_mode (bool, optional): If True, references are generated: a missing reference directory is created instead of being reported as an error. Defaults to False.
         """
         self.scene_sets = []  # List <RegressionSceneList>
         self.disable_progress_bar = disable_progress_bar
@@ -55,7 +57,7 @@ class RegressionProgram:
                 file = os.path.basename(file_path)
                 #Warning lazy or in the end, if not lazy then this breaks
                 if selected:
-                    scene_list = RegressionSceneList.RegressionSceneList(file_path, filter, self.disable_progress_bar, verbose, self.nbr_jobs)
+                    scene_list = RegressionSceneList.RegressionSceneList(file_path, filter, self.disable_progress_bar, verbose, self.nbr_jobs, write_mode = write_mode)
 
                     if err_logs_stream is not None:
                         start_steam_out_size = err_logs_stream.tell()
@@ -278,7 +280,7 @@ if __name__ == '__main__':
 
     # 2- Process file
     if args.input:
-        reg_prog = RegressionProgram(args.input, args.filter, args.reg_type, args.progress_bar_is_disabled, verbose, args.jobs, logs_output = args.output)
+        reg_prog = RegressionProgram(args.input, args.filter, args.reg_type, args.progress_bar_is_disabled, verbose, args.jobs, logs_output = args.output, write_mode = args.write_mode)
     else:
         parser.print_help()
         exit("Error: Argument is required ! Quitting.")
