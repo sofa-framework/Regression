@@ -53,6 +53,23 @@ def resolve_reference_dir(regression_file_path, first_value, regression_dir=None
     return os.path.abspath(os.path.join(os.path.dirname(regression_file_path), first_value))
 
 
+def same_path(a, b):
+    """True if `a` and `b` name the same file system entry, as far as the path strings can tell.
+
+    The comparison follows the conventions of the current OS (`os.path.normcase`): on Windows the
+    separators and the case are ignored, as a checkout named `SofaSphFluid` is also reachable as
+    `SofaSPHFluid` there, while the paths yielded by `os.walk` carry the on-disk spelling.
+    """
+    return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+
+def is_under(path, root):
+    """True if `path` is strictly inside the directory `root` (same conventions as same_path)."""
+    path = os.path.normcase(os.path.normpath(path))
+    root = os.path.normcase(os.path.join(os.path.normpath(root), ""))  # trailing separator
+    return path.startswith(root)
+
+
 def reference_file_path(reference_dir, os_name, scene_value):
     """Reference path prefix of a scene (the reference files are `<prefix>.reference_*`)."""
     return os.path.normpath(os.path.join(reference_dir, os_name, scene_value))
@@ -96,7 +113,6 @@ def find_scene_entries(input_folders, scene_path, reg_type='ALL', regression_dir
         list of (regression_file, scene_value, reference_dir) where `scene_value` is the scene path
         as written in the regression file (relative to its folder), i.e. what `--filter` matches.
     """
-    scene_path = os.path.normpath(scene_path)
     found = []
     for file_path, selected in find_regression_files(input_folders, reg_type):
         if not selected:
@@ -105,7 +121,7 @@ def find_scene_entries(input_folders, scene_path, reg_type='ALL', regression_dir
         if reference_dir is None:
             continue
         for value in scenes:
-            if os.path.normpath(os.path.join(os.path.dirname(file_path), value)) == scene_path:
+            if same_path(os.path.join(os.path.dirname(file_path), value), scene_path):
                 found.append((file_path, value, reference_dir))
     return found
 
@@ -168,7 +184,7 @@ def failed_scenes_to_update_ref(failed_scene_paths, repo_roots):
     for scene in failed_scene_paths:
         scene = os.path.normpath(scene)
         for key, root in roots:
-            if scene.startswith(root + os.sep):
+            if is_under(scene, root):
                 result.setdefault(key, []).append(Path(os.path.relpath(scene, root)).as_posix())
                 break
     return {k: sorted(set(v)) for k, v in result.items()}
@@ -185,7 +201,7 @@ def guess_repo_roots(scene_path, input_folders):
     scene_path = os.path.abspath(scene_path)
     for folder in input_folders:
         folder = os.path.abspath(folder)
-        if not scene_path.startswith(folder + os.sep):
+        if not is_under(scene_path, folder):
             continue
         parts = Path(os.path.relpath(scene_path, folder)).parts
         if os.path.basename(folder) in ("examples", "applications"):
